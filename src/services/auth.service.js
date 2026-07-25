@@ -10,6 +10,8 @@ import { getUserById } from "../repositories/user.repository.js";
 
 import jwt from "jsonwebtoken";
 
+import redisClient from "../config/redis.js";
+
 export const registerUser = async (name, email, password) => {
   // Step 1
   const existingUser = await getUserByEmail(email);
@@ -74,7 +76,33 @@ export const loginUser = async ({ email, password }) => {
 };
 
 export const getCurrentUser = async (userId) => {
-  return await getUserById(userId);
+  const cacheKey = `user:${userId}`;
+
+    const cachedUser =
+        await redisClient.get(cacheKey);
+
+    if (cachedUser) {
+
+        console.log("Cache Hit");
+
+        return JSON.parse(cachedUser);
+
+    }
+
+    console.log("Cache Miss");
+
+    const user =
+        await getUserById(userId);
+
+    await redisClient.set(
+        cacheKey,
+        JSON.stringify(user),
+        {
+            EX: 300
+        }
+    );
+
+    return user;
 };
 
 export const refreshAccessToken = (refreshToken) => {

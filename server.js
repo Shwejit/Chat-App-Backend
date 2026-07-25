@@ -1,9 +1,10 @@
 import http from "http";
 import app from "./src/app.js";
-import { initSocket,getIO } from "./src/socket/index.js";
+import { initSocket, getIO } from "./src/socket/index.js";
 import { registerChatEvents } from "./src/socket/chat.socket.js";
 import onlineUsers from "./src/socket/onlineUsers.js";
 import { updateLastSeen } from "./src/repositories/user.repository.js";
+import redisClient from "./src/config/redis.js";
 
 const PORT = process.env.PORT || 3000;
 
@@ -36,17 +37,24 @@ io.on("connection", (socket) => {
     // console.log("User Disconnected:", socket.id);
     onlineUsers.delete(socket.user.userId);
 
-    await updateLastSeen(
-      userId
-    );
+    await updateLastSeen(userId);
 
     io.emit("user-offline", {
       userId: socket.user.userId,
     });
-    
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await redisClient.connect();
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+startServer();

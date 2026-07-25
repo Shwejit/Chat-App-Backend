@@ -43,12 +43,7 @@ export const getMembership = async ({ roomId, userId }) => {
   return result.rows[0];
 };
 
-export const removeMemberFromRoom =
-async ({
-  roomId,
-  userId,
-}) => {
-
+export const removeMemberFromRoom = async ({ roomId, userId }) => {
   const query = `
     DELETE FROM room_members
     WHERE room_id = $1
@@ -56,17 +51,11 @@ async ({
     RETURNING *
   `;
 
-  const result =
-    await pool.query(
-      query,
-      [roomId, userId]
-    );
+  const result = await pool.query(query, [roomId, userId]);
 
   return result.rows[0];
 };
-export const getUserRooms =
-async (userId) => {
-
+export const getUserRooms = async (userId) => {
   const query = `
     SELECT
       r.*
@@ -77,11 +66,18 @@ async (userId) => {
     ORDER BY r.created_at DESC
   `;
 
-  const result =
-    await pool.query(
-      query,
-      [userId]
-    );
+  const result = await pool.query(query, [userId]);
+
+  return result.rows;
+};
+export const getRoomMembers = async (roomId) => {
+  const query = `
+    SELECT user_id
+    FROM room_members
+    WHERE room_id = $1
+  `;
+
+  const result = await pool.query(query, [roomId]);
 
   return result.rows;
 };

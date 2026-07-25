@@ -1,12 +1,6 @@
 import pool from "../config/db.js";
 
-export const createMessage =
-async ({
-  roomId,
-  senderId,
-  content,
-}) => {
-
+export const createMessage = async ({ roomId, senderId, content }) => {
   const query = `
     INSERT INTO messages (
       room_id,
@@ -17,25 +11,11 @@ async ({
     RETURNING *
   `;
 
-  const result =
-    await pool.query(
-      query,
-      [
-        roomId,
-        senderId,
-        content,
-      ]
-    );
+  const result = await pool.query(query, [roomId, senderId, content]);
 
   return result.rows[0];
 };
-export const getMessagesByRoom =
-async ({
-  roomId,
-  limit,
-  offset,
-}) => {
-
+export const getMessagesByRoom = async ({ roomId, limit, offset }) => {
   const query = `
     SELECT
       m.id,
@@ -52,15 +32,22 @@ async ({
     OFFSET $3
   `;
 
-  const result =
-    await pool.query(
-      query,
-      [
-        roomId,
-        limit,
-        offset,
-      ]
-    );
+  const result = await pool.query(query, [roomId, limit, offset]);
 
   return result.rows;
+};
+export const getMessageById = async (messageId) => {
+
+    const query = `
+        SELECT *
+        FROM messages
+        WHERE id = $1
+    `;
+
+    const result = await pool.query(
+        query,
+        [messageId]
+    );
+
+    return result.rows[0];
 };
