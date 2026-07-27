@@ -5,6 +5,7 @@ import { registerChatEvents } from "./src/socket/chat.socket.js";
 import onlineUsers from "./src/socket/onlineUsers.js";
 import { updateLastSeen } from "./src/repositories/user.repository.js";
 import redisClient from "./src/config/redis.js";
+import { connectProducer } from "./src/producers/messageProducer.js";
 
 const PORT = process.env.PORT || 3000;
 
@@ -49,7 +50,9 @@ const startServer = async () => {
   try {
     await redisClient.connect();
 
-    app.listen(PORT, () => {
+    await connectProducer();
+
+    server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (error) {

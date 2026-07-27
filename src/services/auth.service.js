@@ -8,6 +8,8 @@ import { comparePassword } from "../utils/password.js";
 
 import { getUserById } from "../repositories/user.repository.js";
 
+import AppError from "../utils/AppError.js"
+
 import jwt from "jsonwebtoken";
 
 import redisClient from "../config/redis.js";

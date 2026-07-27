@@ -16,6 +16,7 @@ const socketAuth = (socket, next) => {
 
     next();
   } catch (error) {
+    console.log(error);
     next(new Error("Authentication Error"));
   }
 };

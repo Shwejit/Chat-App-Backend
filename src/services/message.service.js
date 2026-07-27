@@ -1,4 +1,5 @@
 import AppError from "../utils/AppError.js";
+import { publishMessageSentEvent } from "../producers/messageProducer.js";
 
 import {
   createMessage,
@@ -41,8 +42,19 @@ export const sendMessageService = async ({ roomId, senderId, content }) => {
     senderId,
     content,
   });
+
+  await publishMessageSentEvent({
+    id: message.id,
+    room_id: message.room_id,
+    sender_id: message.sender_id,
+    content: message.content,
+    created_at: message.created_at,
+});
+
   const members = await getRoomMembers(roomId);
+
   const recipients = members.filter((member) => member.user_id !== senderId);
+  
   for (const recipient of recipients) {
     await createReceipt(message.id, recipient.user_id, "sent");
   }

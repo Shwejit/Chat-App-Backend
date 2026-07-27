@@ -2,7 +2,7 @@ const errorHandler = (
   err,
   req,
   res,
-  next
+  _next
 ) => {
 
   const statusCode =
