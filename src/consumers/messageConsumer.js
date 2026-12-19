@@ -26,8 +26,6 @@ export async function connectConsumer() {
             console.log("━━━━━━━━━━━━━━━━━━━━");
             console.log("📨 MESSAGE_SENT Event");
 
-            console.log(data);
-
             await createNotificationService(data);
 
             console.log("✅ Notifications Created");

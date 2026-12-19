@@ -9,7 +9,7 @@ This is a REST + WebSocket backend for a chat application. It handles user authe
 ## Features
 
 - JWT-based authentication (access + refresh token pair)
-- Room-based chat with membership enforcement at the service layer
+- Group rooms and private one-to-one chats with membership checks for history and live subscriptions
 - Real-time messaging via Socket.IO (send, typing indicators, delivered/seen receipts)
 - Online presence tracking (`user-online` / `user-offline` broadcasts, last-seen persistence)
 - Asynchronous notification pipeline via Kafka (producer/consumer, decoupled from the send path)
@@ -112,6 +112,9 @@ Create a `.env` file in the project root with the following variables:
 # Sanity-check the database connection
 node src/config/test-db.js
 
+# Add the direct chat table after the existing tables are ready
+node scripts/migrate-direct-chats.js
+
 # Run the API server in development mode (auto-restart)
 npm run dev
 
@@ -134,11 +137,16 @@ http://localhost:<PORT>/api-docs
 
 ### Socket.IO Events
 
-Clients connect with `io(url, { auth: { token: <accessToken> } })` using the same access token as REST requests.
+The server reads the raw access token from the socket's `Authorization` header. Browser clients use polling to send that header.
+
+`POST /rooms/direct/:userId` opens or returns the private conversation with that user. The response has a `roomId`. The two participants find it in `GET /rooms` with `direct_peer_id` and `direct_peer_name` and use the existing messages API for history. Group join and leave routes reject direct chats.
+
+`GET /rooms/:roomId/members` returns the IDs and display names of group members. The requester must belong to that group.
 
 | Event | Direction | Description |
 |---|---|---|
-| `join-room` | client → server | Joins a room by ID |
+| `join-room` | client → server | Subscribes a room member by room ID and acknowledges access |
+| `direct-chat-created` | server → participants | Signals that a new direct conversation is available |
 | `user-online` / `user-offline` | server → all clients | Presence broadcast |
 | `send-message` | client → server | Sends a message, broadcasts `new-message` to the room |
 | `typing` / `stop-typing` | client ↔ room | Ephemeral typing indicator |
@@ -147,7 +155,6 @@ Clients connect with `io(url, { auth: { token: <accessToken> } })` using the sam
 
 ## Future Improvements
 
-- Enforce DB-backed room membership checks on `join-room` (currently unvalidated)
 - Move Kafka broker configuration to environment variables
 - Add a test suite and CI-integrated linting
 - Move `onlineUsers` presence tracking from in-memory to Redis for multi-instance scaling

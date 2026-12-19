@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live messaging flow</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.55 system-ui, sans-serif; }
+    body { max-width: 860px; margin: auto; padding: 24px; }
+    article, aside { border: 1px solid GrayText; border-radius: 10px; padding: 14px 18px; }
+    article h3, article p, aside p { margin: .3em 0; }
+    .arrow { text-align: center; padding: .35rem; }
+    .branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+    code { overflow-wrap: anywhere; }
+    .role { color: CanvasText; font-size: .85rem; font-weight: 600; }
+    .flow { padding: clamp(12px, 4vw, 32px); border-radius: 18px; background: color-mix(in srgb, Canvas 94%, #6366f1); text-align: center; }
+    .flow-node { box-sizing: border-box; padding: 10px; border: 2px solid #6366f1; border-radius: 12px; background: Canvas; }
+    .flow > .flow-node { max-width: 460px; margin-inline: auto; }
+    .flow-node small, .flow-node strong { display: block; }
+    .flow-arrow { font-size: 1.4rem; line-height: 1.4; }
+    .flow-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .flow-split > div { position: relative; }
+    .flow-split .flow-node { min-height: 5rem; }
+    .flow-split > div:last-child .flow-node { border-color: #a56519; }
+    .flow-fork { width: 50%; height: 14px; margin: auto; border: solid GrayText; border-width: 1px 1px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Live messaging flow</h1>
+  <p>Alice and Bob connect from separate terminals and open room <code>3</code>.</p>
+  <section class="flow" aria-label="Messaging flowchart">
+  <div class="flow-node"><small>Server startup</small><strong>npm run dev → Redis + Kafka → listen :3000</strong></div><div class="flow-arrow" aria-hidden="true">↓</div>
+  <div class="flow-node"><small>Client connection</small><strong>testSocket.js → Socket.IO handshake → verify JWT</strong></div><div class="flow-arrow" aria-hidden="true">↓</div>
+  <div class="flow-node"><small>Live room</small><strong>connect → join-room → socket.join('3')</strong></div><div class="flow-arrow" aria-hidden="true">↓</div>
+  <div class="flow-node"><small>Send message</small><strong>Alice → send-message → check room_members</strong></div><div class="flow-arrow" aria-hidden="true">↓</div>
+  <div class="flow-node"><small>Save and publish</small><strong>PostgreSQL inserts message → publish Kafka event</strong></div>
+    <div class="flow-arrow" aria-hidden="true">↓</div>
+    <div class="flow-fork" aria-hidden="true"></div>
+    <div class="flow-split">
+      <div>
+        <div class="flow-node"><small>Socket.IO server</small><strong>Create sent receipts</strong></div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-node"><small>Room broadcast</small><strong>new-message → Alice and Bob</strong></div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-node"><small>If Bob's client reports status</small><strong>Delivered → Seen</strong></div>
+      </div>
+      <div>
+        <div class="flow-node"><small>Kafka topic</small><strong>messages</strong></div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-node"><small>Notification worker</small><strong>Consume message event</strong></div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-node"><small>PostgreSQL</small><strong>Create notification records</strong></div>
+      </div>
+    </div>
+  </section>
+  <h2>Start the server and connect a client</h2>
+  <article><span class="role">Server · server.js</span><h3>1. Run <code>npm run dev</code></h3><p>Create the HTTP server for Express, attach Socket.IO with <code>initSocket(server)</code>, and register <code>socketAuth</code>. Connect Redis and the Kafka producer, then listen on port 3000 by default.</p></article>
+  <div class="arrow">↓ Server accepts connections</div>
+  <article><span class="role">Client · testSocket.js</span><h3>2. Run <code>node testSocket.js</code></h3><p>Enter a room ID and a raw access JWT. The client calls <code>io("http://localhost:3000", ...)</code> and passes the token in the <code>authorization</code> header.</p></article>
+  <div class="arrow">↓ Connection handshake</div>
+  <article><span class="role">Server · socketAuth.js</span><h3>3. Is the access token valid?</h3><p>Read <code>socket.handshake.headers.authorization</code> and verify the JWT. On success, put the decoded claims in <code>socket.user</code> and call <code>next()</code>. On failure, the client receives <code>connect_error</code> and closes its terminal interface.</p></article>
+  <div class="arrow">↓ Valid token</div>
+  <article><span class="role">Both sides</span><h3>4. The connection is established</h3><p>The server's <code>connection</code> handler maps <code>userId</code> to <code>socket.id</code>, emits <code>user-online</code>, and registers the event handlers. The client's <code>connect</code> handler emits <code>join-room</code> with room ID <code>3</code>.</p></article>
+  <div class="arrow">↓ Client emits <code>join-room</code> → server handles it</div>
+  <article><span class="role">Server · server.js</span><h3>5. Subscribe the socket to live room “3”</h3><p><code>socket.join(roomId.toString())</code> adds the connection to a Socket.IO broadcast group. It does not insert a row into PostgreSQL's <code>room_members</code>. The current socket join handler does not check database membership.</p></article>
+  <h2>Send a message</h2>
+  <article><span class="role">Alice's terminal · testSocket.js</span><h3>6. Type “Hello Bob” and press Enter</h3><p>The terminal trims the input. If connected and the line is nonempty, it emits <code>send-message</code> with <code>{ roomId: 3, content: "Hello Bob" }</code> over the existing connection.</p></article>
+  <div class="arrow">↓ <code>send-message</code></div>
+  <article><span class="role">Server · chat.socket.js → message.service.js</span><h3>7. Check Alice's database membership</h3><p>The handler gets Alice's ID from <code>socket.user.userId</code>. The service looks up her <code>room_members</code> row. If it is missing, the server emits <code>error-message</code> to Alice and stops processing the send.</p></article>
+  <div class="arrow">↓ Membership found</div>
+  <article><span class="role">Server → PostgreSQL → Kafka</span><h3>8. Save the message and publish its event</h3><p>Insert a row into <code>messages</code> and retrieve the saved row, including its message ID. Then await publication of the message event to Kafka's <code>messages</code> topic.</p></article>
+  <div class="arrow">↓ The send continues while the worker can process the event separately</div>
+  <div class="branches">
+    <article><span class="role">Live chat · main server</span><h3>9. Create receipts and broadcast</h3><p>Insert a <code>sent</code> receipt for each database room member other than Alice. Return the saved row and emit <code>new-message</code> to the sockets in room “3”, including Alice if subscribed. Both test terminals print the saved message.</p></article>
+    <article><span class="role">Notifications · worker.js</span><h3>Kafka → notification records</h3><p>If the worker is running, its consumer reads the event and creates notification records for the other room members. The Socket.IO broadcast does not wait for the worker to finish.</p></article>
+  </div>
+  <h2>After the broadcast</h2>
+  <div class="branches">
+    <article><h3>Delivered</h3><p>Bob's client can emit <code>message-delivered</code> with <code>{ messageId }</code>. The server updates Bob's receipt to <code>delivered</code> and sends <code>message-delivered-update</code> directly to Alice's socket if she is online.</p></article>
+    <article><h3>Seen</h3><p>Bob's client can emit <code>message-seen</code> with <code>{ roomId }</code>. The server changes Bob's <code>delivered</code> receipts in that room to <code>seen</code> and broadcasts <code>messages-seen</code> with the updated receipts.</p></article>
+  </div>
+  <p>The current <code>testSocket.js</code> prints incoming messages. It does not emit these receipt events automatically.</p>
+  <aside><p><strong>Offline:</strong> A disconnected client misses the live event. The saved row can be retrieved through the room's message-history endpoint, which checks database membership.</p><p><strong>Disconnect:</strong> The server removes the user from its online map, updates their last-seen timestamp, and emits <code>user-offline</code>.</p><p><strong>Typing:</strong> The server forwards <code>typing</code> and <code>stop-typing</code> as <code>user-typing</code> and <code>user-stop-typing</code> to the other sockets in the room.</p></aside>
+</main>
+</body>
+</html>

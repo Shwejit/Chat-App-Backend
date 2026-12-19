@@ -1,5 +1,6 @@
 import asyncHandler
 from "../utils/asyncHandler.js";
+import { broadcastMessage } from "../socket/chat.socket.js";
 
 import {
   sendMessageService, getMessagesService
@@ -19,6 +20,7 @@ asyncHandler(
        content:
          req.body.content,
      });
+   await broadcastMessage(message);
 
    res.status(201).json({
      success:true,
