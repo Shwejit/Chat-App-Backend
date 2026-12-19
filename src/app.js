@@ -12,7 +12,6 @@ import swaggerSpec from "./config/swagger.js";
 const app = express();
 
 app.use(express.json());
-app.use(errorHandler);
 
 app.use(cookieParser());
 app.use("/auth", authRouter);
@@ -27,5 +26,7 @@ app.use(
   swaggerUi.serve,
   swaggerUi.setup(swaggerSpec)
 );
+
+app.use(errorHandler);
 
 export default app;

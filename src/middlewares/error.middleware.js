@@ -13,8 +13,7 @@ const errorHandler = (
     .json({
       success: false,
       message:
-        err.message ||
-        "Internal Server Error"
+        statusCode < 500 ? err.message : "Internal Server Error"
     });
 };
 

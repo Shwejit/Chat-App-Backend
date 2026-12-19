@@ -19,12 +19,6 @@ import {
 } from "../repositories/messageReceipt.repository.js";
 
 export const sendMessageService = async ({ roomId, senderId, content }) => {
-  console.log("Service Input:", {
-    roomId,
-    senderId,
-    content,
-  });
-
   const membership = await getMembership({
     roomId,
     userId: senderId,

@@ -4,8 +4,6 @@ const socketAuth = (socket, next) => {
   try {
     const token = socket.handshake.headers.authorization;
 
-    console.log("Token Received:", token);
-
     if (!token) {
       return next(new Error("Authentication Error"));
     }

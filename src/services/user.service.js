@@ -33,7 +33,7 @@ async (userId) => {
   return {
     ...user,
     isOnline:
-      onlineUsers.has(userId)
+      onlineUsers.has(Number(userId))
   };
 };
 
